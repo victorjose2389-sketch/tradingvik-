@@ -1,0 +1,19 @@
+Actúa como un programador experto en sistemas de Trading Automatizado de Alta Frecuencia. Necesito que modifiques y diseñes el backend de nuestro sistema de simulación basándote en las siguientes reglas de negocio estrictas:
+
+1. ARQUITECTURA DE CONTROL (BOTONES MAESTROS):
+- El sistema debe poseer únicamente dos estados principales controlados por botones en la interfaz:
+  * boton_iniciar(): Cambia el estado a 'Encendido'. Activa el escaneo del mercado en tiempo real y permite la apertura de posiciones.
+  * boton_stop(): Cambia el estado a 'Apagado'. Cierra de inmediato de forma forzada todas las posiciones abiertas, liquida el capital actual al balance disponible y congela el escaneo del mercado.
+
+2. GESTIÓN DE CAPITAL FRACCIONADO (División de los 10 USDT):
+- Capital total inicial del sistema: 10 USDT fijos.
+- El bot NO ejecuta una sola operación masiva. Debe funcionar como un pool de liquidez eficiente.
+- Cuando el sistema esté encendido y detecte señales de entrada válidas entre las 10 mejores estrategias preconfiguradas (Momentum, RSI Reversal, VWAP Bounce, etc.), debe contar cuántas estrategias tienen señal simultánea en ese instante (máximo 4 slots concurrentes para no pulverizar el capital).
+- Dividirá el 'Capital Disponible' de los 10 USDT de manera equitativa entre esas opciones seleccionadas. (Ejemplo: Si encuentra 2 señales óptimas, le asignará 5 USDT a cada sub-bot de forma independiente).
+
+3. REGLAS ESCRITAS DE SALIDA (Risk Management Automatizado):
+Cada micro-operación abierta por cualquier estrategia tendrá un monitoreo por tick de segundo individual y gatillos automáticos inquebrantables:
+- TAKE PROFIT (TP): Si el PnL% de la posición individual alcanza el +30%, la posición se cierra inmediatamente, consolidando la ganancia y devolviendo el capital + beneficio al pozo disponible de los 10 USDT.
+- STOP LOSS (SL): Si el PnL% de la posición individual cae al -50%, se ejecuta una orden de salida inmediata para proteger el capital restante, devolviendo los fondos remanentes al pool general.
+
+Proporcióname un script en Python utilizando Programación Orientada a Objetos (POO) que implemente esta lógica exacta con una clase 'SistemaSimuladorMultibot' para simular este comportamiento de forma robusta.

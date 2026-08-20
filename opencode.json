@@ -1,0 +1,13 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "agent": {
+    "trader": {
+      "description": "Programador especializado en trading bots y estrategias cuantitativas",
+      "mode": "all",
+      "permission": {
+        "edit": "allow",
+        "bash": "ask"
+      }
+    }
+  }
+}

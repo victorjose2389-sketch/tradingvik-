@@ -1,0 +1,249 @@
+//@version=5
+indicator(title="Quantum Trading System — PA + Vol + MS", shorttitle="QTS", overlay=true, format=format.price, precision=2)
+
+// ═══════════════════════════════════════════════════════════════
+// 1. INPUTS — GROUPED
+// ═══════════════════════════════════════════════════════════════
+
+pivotL   = input.int(5, "Pivot Length", group="Market Structure")
+showSH   = input.bool(true, "Swing High/Low Labels", group="Market Structure")
+showSR   = input.bool(true, "S/R Lines", group="Market Structure")
+
+volPer = input.int(20, "Volume MA", group="Volume Analysis")
+volMul = input.float(2.5, "Climax Multiplier", group="Volume Analysis")
+
+enGulf = input.bool(true, "Engulfing", group="Candle Patterns")
+pinBar = input.bool(true, "Pinbar", group="Candle Patterns")
+
+atrLen = input.int(14, "ATR Length", group="Risk Management")
+atrSL  = input.float(1.5, "SL (ATR mult)", group="Risk Management")
+atrTP  = input.float(3.0, "TP (ATR mult)", group="Risk Management")
+
+useEcon = input.bool(true, "Filter High Impact", group="Economic Filter")
+
+showTbl = input.bool(true, "Show Table", group="Multi-Pair Table")
+
+// ═══════════════════════════════════════════════════════════════
+// 2. PAIRS
+// ═══════════════════════════════════════════════════════════════
+
+string s1 = "OANDA:EURUSD"
+string s2 = "OANDA:GBPUSD"
+string s3 = "OANDA:USDJPY"
+string s4 = "OANDA:XAUUSD"
+var string[] names = array.from("EURUSD", "GBPUSD", "USDJPY", "XAUUSD")
+
+// ═══════════════════════════════════════════════════════════════
+// 3. HELPERS
+// ═══════════════════════════════════════════════════════════════
+
+swingHigh(i) => high[i] == ta.highest(high, i * 2 + 1)
+swingLow(i)  => low[i]  == ta.lowest(low,  i * 2 + 1)
+
+bullEngulf() => close[1] < open[1] and close > open and close >= open[1] and open <= close[1]
+bearEngulf() => close[1] > open[1] and close < open and close <= open[1] and open >= close[1]
+
+bullPinbar() =>
+    float body = math.abs(close - open)
+    float lower = math.min(close, open) - low
+    body < (high - low) * 0.3 and lower >= (high - low) * 0.55
+
+bearPinbar() =>
+    float body = math.abs(close - open)
+    float upper = high - math.max(close, open)
+    body < (high - low) * 0.3 and upper >= (high - low) * 0.55
+
+// ═══════════════════════════════════════════════════════════════
+// 4. MARKET STRUCTURE
+// ═══════════════════════════════════════════════════════════════
+
+var line shLine = na
+var line slLine = na
+var float shPrice = na
+var float slPrice = na
+
+for i = 1 to pivotL
+    if swingHigh(i)
+        shPrice := high[i]
+        if showSR
+            line.delete(shLine)
+            shLine := line.new(bar_index - i, shPrice, bar_index, shPrice, color=color.new(#FF5252, 30), style=line.style_solid, width=1, extend=extend.right)
+        if showSH
+            label.new(bar_index - i, high[i], "SH", style=label.style_none, textcolor=color.new(#FF5252, 50), size=size.tiny)
+        break
+
+for i = 1 to pivotL
+    if swingLow(i)
+        slPrice := low[i]
+        if showSR
+            line.delete(slLine)
+            slLine := line.new(bar_index - i, slPrice, bar_index, slPrice, color=color.new(#69F0AE, 30), style=line.style_solid, width=1, extend=extend.right)
+        if showSH
+            label.new(bar_index - i, low[i], "SL", style=label.style_none, textcolor=color.new(#69F0AE, 50), size=size.tiny)
+        break
+
+// Broken SR
+if showSR and not na(shPrice[1]) and close > shPrice[1]
+    line.new(bar_index - 1, shPrice[1], bar_index, shPrice[1], color=color.new(#69F0AE, 60), style=line.style_dashed, width=1, extend=extend.right)
+if showSR and not na(slPrice[1]) and close < slPrice[1]
+    line.new(bar_index - 1, slPrice[1], bar_index, slPrice[1], color=color.new(#FF5252, 60), style=line.style_dashed, width=1, extend=extend.right)
+
+// ═══════════════════════════════════════════════════════════════
+// 5. VOLUME
+// ═══════════════════════════════════════════════════════════════
+
+float vMA = ta.sma(volume, volPer)
+bool climaxUp   = volume > vMA * volMul and close > open
+bool climaxDown = volume > vMA * volMul and close < open
+bool stopVol    = volume > vMA * volMul and (high - low) > ta.sma(high - low, 14) * 1.5
+
+// ═══════════════════════════════════════════════════════════════
+// 6. PATTERNS
+// ═══════════════════════════════════════════════════════════════
+
+bool bEngulf = enGulf and bullEngulf()
+bool bBearE  = enGulf and bearEngulf()
+bool bPin    = pinBar and bullPinbar()
+bool bBearP  = pinBar and bearPinbar()
+
+// ═══════════════════════════════════════════════════════════════
+// 7. ECONOMIC FILTER
+// ═══════════════════════════════════════════════════════════════
+
+float ecoVal = request.economic("United States", "Interest Rate Decision")
+bool danger = useEcon ? not na(ecoVal) : false
+
+// ═══════════════════════════════════════════════════════════════
+// 8. SIGNALS
+// ═══════════════════════════════════════════════════════════════
+
+bool nearSup = not na(slPrice) and math.abs(close - slPrice) / slPrice < 0.005
+bool nearRes = not na(shPrice) and math.abs(close - shPrice) / shPrice < 0.005
+bool volUp   = volume > vMA
+
+bool setupBuy  = nearSup and volUp and not danger
+bool setupSell = nearRes and volUp and not danger
+
+bool triggerBuy  = setupBuy  and (bEngulf or bPin)
+bool triggerSell = setupSell and (bBearE or bBearP)
+
+// ═══════════════════════════════════════════════════════════════
+// 9. ATR TP/SL
+// ═══════════════════════════════════════════════════════════════
+
+float atr = ta.atr(atrLen)
+float slBuy  = close - atr * atrSL
+float tpBuy  = close + atr * atrTP
+float slSell = close + atr * atrSL
+float tpSell = close - atr * atrTP
+
+// ═══════════════════════════════════════════════════════════════
+// 9b. DEBUG — verify conditions are working
+// ═══════════════════════════════════════════════════════════════
+
+plot(nearSup ? 1 : 0, "Near Support", color=color.blue, display=display.data_window)
+plot(nearRes ? 1 : 0, "Near Resist", color=color.orange, display=display.data_window)
+plot(volUp ? 1 : 0, "Vol Rising", color=color.purple, display=display.data_window)
+plot(danger ? 1 : 0, "Econ Danger", color=color.red, display=display.data_window)
+plot(setupBuy ? 1 : 0, "Setup Buy", color=color.green, display=display.data_window)
+plot(setupSell ? 1 : 0, "Setup Sell", color=color.maroon, display=display.data_window)
+
+// ═══════════════════════════════════════════════════════════════
+// 10. CANDLE COLOR
+// ═══════════════════════════════════════════════════════════════
+
+color cCol = switch
+    climaxUp   => color.new(#00E676, 20)
+    climaxDown => color.new(#FF1744, 20)
+    stopVol    => color.new(#FFD600, 20)
+    close > open => color.new(#2962FF, 20)
+    close < open => color.new(#311B92, 30)
+    => color.new(#607D8B, 40)
+
+barcolor(cCol)
+
+// ═══════════════════════════════════════════════════════════════
+// 11. PLOTS — SETUP & TRIGGER
+// ═══════════════════════════════════════════════════════════════
+
+plotshape(setupBuy, style=shape.circle, location=location.belowbar, color=color.new(#FFAB00, 40), size=size.small, title="Setup Buy")
+plotshape(setupSell, style=shape.circle, location=location.abovebar, color=color.new(#FFAB00, 40), size=size.small, title="Setup Sell")
+
+plotshape(triggerBuy, style=shape.triangleup, location=location.belowbar, color=color.new(#00E676, 0), size=size.normal, title="Trigger Buy")
+plotshape(triggerSell, style=shape.triangledown, location=location.abovebar, color=color.new(#FF1744, 0), size=size.normal, title="Trigger Sell")
+
+// ═══════════════════════════════════════════════════════════════
+// 12. TP / SL LINES
+// ═══════════════════════════════════════════════════════════════
+
+var line tpL = na
+var line slL = na
+
+if triggerBuy and not triggerBuy[1]
+    line.delete(tpL)
+    line.delete(slL)
+    tpL := line.new(bar_index, tpBuy, bar_index, tpBuy, color=color.new(#00E676, 60), style=line.style_dashed, width=1, extend=extend.right)
+    slL := line.new(bar_index, slBuy, bar_index, slBuy, color=color.new(#FF1744, 60), style=line.style_dashed, width=1, extend=extend.right)
+
+if triggerSell and not triggerSell[1]
+    line.delete(tpL)
+    line.delete(slL)
+    tpL := line.new(bar_index, tpSell, bar_index, tpSell, color=color.new(#00E676, 60), style=line.style_dashed, width=1, extend=extend.right)
+    slL := line.new(bar_index, slSell, bar_index, slSell, color=color.new(#FF1744, 60), style=line.style_dashed, width=1, extend=extend.right)
+
+// Danger label
+if danger
+    label.new(bar_index, high, "HIGH IMPACT", color=color.new(#FF0000, 60), textcolor=color.white, style=label.style_label_down, size=size.tiny)
+
+// ═══════════════════════════════════════════════════════════════
+// 13. MULTI-PAIR TABLE
+// ═══════════════════════════════════════════════════════════════
+
+float e50_1 = request.security(s1, timeframe.period, ta.ema(close, 50))
+float e200_1 = request.security(s1, timeframe.period, ta.ema(close, 200))
+float e50_2 = request.security(s2, timeframe.period, ta.ema(close, 50))
+float e200_2 = request.security(s2, timeframe.period, ta.ema(close, 200))
+float e50_3 = request.security(s3, timeframe.period, ta.ema(close, 50))
+float e200_3 = request.security(s3, timeframe.period, ta.ema(close, 200))
+float e50_4 = request.security(s4, timeframe.period, ta.ema(close, 50))
+float e200_4 = request.security(s4, timeframe.period, ta.ema(close, 200))
+
+int trend1 = e50_1 > e200_1 ? 1 : e50_1 < e200_1 ? -1 : 0
+int trend2 = e50_2 > e200_2 ? 1 : e50_2 < e200_2 ? -1 : 0
+int trend3 = e50_3 > e200_3 ? 1 : e50_3 < e200_3 ? -1 : 0
+int trend4 = e50_4 > e200_4 ? 1 : e50_4 < e200_4 ? -1 : 0
+
+f_color(int tr) => tr == 1 ? color.new(#00E676, 0) : tr == -1 ? color.new(#FF1744, 0) : color.new(#FFAB00, 0)
+f_text(int tr)  => tr == 1 ? "Bull" : tr == -1 ? "Bear" : "Range"
+
+var table t = na
+if showTbl
+    if na(t)
+        t := table.new(position.top_right, 3, 5, bgcolor=color.new(#0D0D0D, 20), border_width=1, border_color=color.new(#455A64, 40))
+
+    table.cell(t, 0, 0, "Pair", text_color=color.white, bgcolor=color.new(#1A237E, 50), text_size=size.small)
+    table.cell(t, 1, 0, "Trend", text_color=color.white, bgcolor=color.new(#1A237E, 50), text_size=size.small)
+    table.cell(t, 2, 0, "Signal", text_color=color.white, bgcolor=color.new(#1A237E, 50), text_size=size.small)
+
+    table.cell(t, 0, 1, array.get(names, 0), text_color=color.white, bgcolor=color.new(#2962FF, 60), text_size=size.small)
+    table.cell(t, 1, 1, f_text(trend1), text_color=f_color(trend1), bgcolor=color.new(#1E1E1E, 60), text_size=size.small)
+    table.cell(t, 2, 1, "--", text_color=color.new(#607D8B, 50), bgcolor=color.new(#1E1E1E, 60), text_size=size.small)
+
+    table.cell(t, 0, 2, array.get(names, 1), text_color=color.white, bgcolor=color.new(#00C853, 60), text_size=size.small)
+    table.cell(t, 1, 2, f_text(trend2), text_color=f_color(trend2), bgcolor=color.new(#1E1E1E, 60), text_size=size.small)
+    table.cell(t, 2, 2, "--", text_color=color.new(#607D8B, 50), bgcolor=color.new(#1E1E1E, 60), text_size=size.small)
+
+    table.cell(t, 0, 3, array.get(names, 2), text_color=color.white, bgcolor=color.new(#FF6D00, 60), text_size=size.small)
+    table.cell(t, 1, 3, f_text(trend3), text_color=f_color(trend3), bgcolor=color.new(#1E1E1E, 60), text_size=size.small)
+    table.cell(t, 2, 3, "--", text_color=color.new(#607D8B, 50), bgcolor=color.new(#1E1E1E, 60), text_size=size.small)
+
+    table.cell(t, 0, 4, array.get(names, 3), text_color=color.white, bgcolor=color.new(#FFD600, 60), text_size=size.small)
+    table.cell(t, 1, 4, f_text(trend4), text_color=f_color(trend4), bgcolor=color.new(#1E1E1E, 60), text_size=size.small)
+    table.cell(t, 2, 4, "--", text_color=color.new(#607D8B, 50), bgcolor=color.new(#1E1E1E, 60), text_size=size.small)
+
+// ═══════════════════════════════════════════════════════════════
+// 14. ALERTS
+// ═══════════════════════════════════════════════════════════════
+
+alertcondition(triggerBuy, title="QTS Buy", message="QTS BUY: {{ticker}} at {{close}}")
+alertcondition(triggerSell, title="QTS Sell", message="QTS SELL: {{ticker}} at {{close}}")

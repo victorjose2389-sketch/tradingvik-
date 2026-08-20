@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Binary Options Signal System — PocketOption</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap');
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+body {
+  background: linear-gradient(135deg, #0a0e27, #1a1f4e);
+  min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  padding: 20px; color: #e2e8f0;
+}
+.dashboard-wrapper {
+  width: 100%; max-width: 1400px;
+  background: #0f1629; border-radius: 16px;
+  box-shadow: 0 25px 50px -12px rgba(0,0,0,0.6); padding: 20px; overflow: hidden;
+  border: 1px solid #1e293b;
+}
+.main-grid { display: grid; grid-template-columns: 260px 1fr 300px; gap: 16px; }
+
+.panel-title { font-size: 14px; font-weight: 700; color: #e2e8f0; margin-bottom: 8px; }
+.panel-subtitle { font-size: 11px; color: #64748b; margin-bottom: 6px; }
+
+/* SIGNAL BANNER */
+.signal-banner {
+  background: linear-gradient(135deg, #065f46, #064e3b);
+  border: 1px solid #10b981; border-radius: 12px; padding: 16px;
+  margin-bottom: 16px; text-align: center; position: relative; overflow: hidden;
+}
+.signal-banner::before {
+  content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+  background: radial-gradient(circle, rgba(16,185,129,0.1) 0%, transparent 70%);
+  animation: pulse 3s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.05)} }
+.signal-banner .direction { font-size: 28px; font-weight: 800; color: #10b981; position: relative; }
+.signal-banner .pair { font-size: 16px; font-weight: 600; color: #e2e8f0; position: relative; }
+.signal-banner .meta { font-size: 11px; color: #6ee7b7; margin-top: 6px; position: relative; }
+
+/* LEFT */
+.left-col { display: flex; flex-direction: column; gap: 12px; }
+
+.signal-card {
+  background: #1e293b; border: 1px solid #334155; border-radius: 10px;
+  padding: 12px; transition: all 0.2s;
+}
+.signal-card:hover { border-color: #3b82f6; }
+.signal-card.active { border-color: #10b981; box-shadow: 0 0 0 2px rgba(16,185,129,0.2); }
+.signal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.signal-pair { font-size: 13px; font-weight: 700; color: #f1f5f9; }
+.signal-direction { font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 4px; }
+.signal-call { background: #065f46; color: #10b981; }
+.signal-put { background: #7f1d1d; color: #ef4444; }
+.signal-score { font-size: 18px; font-weight: 800; }
+.signal-score.high { color: #10b981; }
+.signal-score.mid { color: #f59e0b; }
+.signal-score.low { color: #ef4444; }
+.signal-details { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; font-size: 10px; color: #94a3b8; }
+.signal-details span { color: #e2e8f0; font-weight: 600; }
+
+.strategies-scroll { display: flex; flex-direction: column; gap: 8px; max-height: 400px; overflow-y: auto; padding-right: 4px; }
+.strategies-scroll::-webkit-scrollbar { width: 4px; }
+.strategies-scroll::-webkit-scrollbar-track { background: transparent; }
+.strategies-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+
+/* STRATEGY CARDS */
+.strat-card {
+  background: #1e293b; border: 1px solid #334155; border-radius: 8px;
+  padding: 10px; font-size: 11px; display: flex; justify-content: space-between; align-items: center;
+}
+.strat-name { font-weight: 700; color: #e2e8f0; }
+.strat-stats { display: flex; gap: 8px; }
+.strat-stat { text-align: right; }
+.strat-stat-label { font-size: 9px; color: #64748b; }
+.strat-stat-value { font-weight: 700; }
+.strat-pnl-pos { color: #10b981; }
+.strat-pnl-neg { color: #ef4444; }
+
+/* CENTER */
+.center-col { display: flex; flex-direction: column; gap: 12px; }
+
+.chart-header { display: flex; justify-content: space-between; align-items: center; }
+.chart-info { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: #e2e8f0; }
+.chart-values { font-family: 'Space Mono', monospace; font-size: 11px; color: #94a3b8; }
+.chart-values span { color: #10b981; font-weight: bold; }
+.chart-container { width: 100%; height: 350px; background: #0f1629; border: 1px solid #1e293b; border-radius: 12px; overflow: hidden; position: relative; }
+#trading-chart { width: 100%; height: 100%; }
+
+.timeframe-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.tf-tab {
+  font-size: 11px; font-weight: 700; color: #64748b; background: #1e293b;
+  padding: 4px 10px; border-radius: 6px; cursor: pointer; transition: all 0.15s; user-select: none;
+  border: 1px solid #334155;
+}
+.tf-tab:hover { background: #334155; }
+.tf-tab.active { background: #3b82f6; color: #fff; border-color: #3b82f6; }
+
+/* RESULTS TABLE */
+.results-panel { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 12px; }
+.results-scroll { max-height: 200px; overflow-y: auto; }
+.results-scroll::-webkit-scrollbar { width: 4px; }
+.results-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+.results-table { width: 100%; border-collapse: collapse; font-size: 10px; }
+.results-table th { background: #0f1629; color: #94a3b8; padding: 6px 8px; text-align: left; font-weight: 600; position: sticky; top: 0; }
+.results-table td { padding: 5px 8px; border-bottom: 1px solid #1e293b; color: #e2e8f0; }
+.results-table tr:hover { background: #334155; }
+.pnl-pos { color: #10b981; font-weight: 700; }
+.pnl-neg { color: #ef4444; font-weight: 700; }
+
+/* RIGHT */
+.right-col { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.right-col .panel-title { color: #e2e8f0; }
+
+.metrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 11px; }
+.metric-item { background: #0f1629; border: 1px solid #334155; border-radius: 6px; padding: 8px; }
+.metric-label { font-size: 9px; color: #64748b; font-weight: 600; text-transform: uppercase; }
+.metric-value { font-size: 16px; font-weight: 800; color: #e2e8f0; margin-top: 2px; }
+.metric-value.positive { color: #10b981; }
+.metric-value.negative { color: #ef4444; }
+.metric-value.highlight { color: #f59e0b; }
+
+.phase-bar { background: #0f1629; border: 1px solid #334155; border-radius: 8px; padding: 10px; margin-top: 8px; }
+.phase-title { font-size: 11px; font-weight: 700; color: #f59e0b; margin-bottom: 6px; }
+.phase-progress { height: 6px; background: #334155; border-radius: 3px; overflow: hidden; }
+.phase-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #10b981); transition: width 0.5s; border-radius: 3px; }
+.phase-text { font-size: 10px; color: #94a3b8; margin-top: 4px; }
+
+.btn-action {
+  width: 100%; padding: 12px; border: none; border-radius: 8px;
+  font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.2s; text-align: center;
+}
+.btn-start { background: linear-gradient(135deg, #059669, #10b981); color: #fff; }
+.btn-start:hover { background: linear-gradient(135deg, #047857, #059669); }
+.btn-stop { background: linear-gradient(135deg, #dc2626, #ef4444); color: #fff; }
+.btn-reset { background: #334155; color: #e2e8f0; }
+.btn-reset:hover { background: #475569; }
+
+/* TOAST */
+.toast {
+  position: fixed; bottom: 20px; right: 20px; padding: 12px 20px;
+  border-radius: 10px; color: #fff; font-weight: 600; font-size: 13px;
+  z-index: 999; transform: translateY(100px); opacity: 0;
+  transition: all 0.3s; pointer-events: none;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.success { background: #10b981; color: #fff; }
+.toast.error { background: #ef4444; }
+.toast.info { background: #3b82f6; }
+.toast.signal { background: #f59e0b; color: #000; animation: toastPulse 1s ease-in-out 3; }
+@keyframes toastPulse { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(0) scale(1.05)} }
+
+/* LOGS */
+.logs-panel { margin-top: 12px; border: 1px solid #334155; border-radius: 12px; background: #0f1629; color: #e2e8f0; font-family: 'Space Mono', monospace; font-size: 10px; line-height: 1.6; overflow: hidden; }
+.logs-header { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; background: #1e293b; font-family: 'Inter', sans-serif; font-weight: 600; font-size: 12px; cursor: pointer; }
+.logs-header:hover { background: #263548; }
+.logs-arrow { transition: transform 0.2s; display: inline-block; }
+.logs-clear { background: none; border: 1px solid #475569; color: #94a3b8; padding: 2px 10px; border-radius: 4px; cursor: pointer; font-size: 10px; font-weight: 600; }
+#logs-body { overflow-y: auto; padding: 10px 14px; max-height: 200px; }
+.log-entry { white-space: pre-wrap; word-break: break-all; }
+.log-INFO { color: #94a3b8; }
+.log-WARNING { color: #fbbf24; }
+.log-ERROR { color: #ef4444; }
+
+.collapse-toggle { cursor: pointer; user-select: none; font-size: 12px; font-weight: 600; color: #3b82f6; background: none; border: none; padding: 4px 0; }
+
+@media (max-width: 1024px) { .main-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div id="toast" class="toast"></div>
+
+<div class="dashboard-wrapper">
+  <!-- SIGNAL BANNER -->
+  <div class="signal-banner" id="signal-banner" style="display:none;">
+    <div class="direction" id="sb-direction">CALL</div>
+    <div class="pair" id="sb-pair">EUR/USD</div>
+    <div class="meta" id="sb-meta">Score: 82 | Strategy: RSI Reversal | Expiry: 5min</div>
+  </div>
+
+  <div class="main-grid">
+    <!-- LEFT: SIGNALS -->
+    <div class="left-col">
+      <div class="panel-title">Active Signals</div>
+      <div class="panel-subtitle" id="session-info">Session: --</div>
+      <div class="strategies-scroll" id="signals-list">
+        <div style="text-align:center;color:#64748b;padding:20px;font-size:11px;">No active signals</div>
+      </div>
+
+      <div style="border-top:1px solid #334155;padding-top:12px;margin-top:8px;">
+        <div class="panel-title">Strategy Performance</div>
+        <div class="strategies-scroll" id="strategy-list" style="max-height:250px;"></div>
+      </div>
+    </div>
+
+    <!-- CENTER -->
+    <div class="center-col">
+      <div class="chart-header">
+        <div class="chart-info">
+          <span id="chart-title">EUR/USD</span>
+          <span style="font-size:11px;color:#64748b;">PocketOption</span>
+        </div>
+        <div class="chart-values" id="chart-stats">Loading...</div>
+      </div>
+
+      <div class="timeframe-tabs">
+        <span class="tf-tab" data-tf="1m">1m</span>
+        <span class="tf-tab" data-tf="3m">3m</span>
+        <span class="tf-tab active" data-tf="5m">5m</span>
+        <span class="tf-tab" data-tf="15m">15m</span>
+      </div>
+
+      <div class="chart-container">
+        <canvas id="trading-chart"></canvas>
+      </div>
+
+      <div class="results-panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span class="panel-title" style="font-size:12px;">Strategy Ranking</span>
+          <span id="backtest-info" style="font-size:10px;color:#94a3b8;"></span>
+        </div>
+        <div class="results-scroll">
+          <table class="results-table">
+            <thead><tr><th>#</th><th>Strategy</th><th>Trades</th><th>WR%</th><th>PnL</th><th>MaxDD</th></tr></thead>
+            <tbody id="ranking-body"><tr><td colspan="6" style="text-align:center;color:#64748b;padding:15px;">Waiting for data...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="results-panel">
+        <div class="panel-title" style="font-size:12px;margin-bottom:8px;">Recent Trades</div>
+        <div class="results-scroll">
+          <table class="results-table">
+            <thead><tr><th>Time</th><th>Pair</th><th>Dir</th><th>Strategy</th><th>Score</th><th>PnL</th><th>Result</th></tr></thead>
+            <tbody id="trades-body"><tr><td colspan="7" style="text-align:center;color:#64748b;padding:15px;">No trades yet.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: CONTROLS -->
+    <div class="right-col">
+      <div class="panel-title">System Control</div>
+
+      <button class="btn-action btn-start" id="btn-start">START Signal System</button>
+      <button class="btn-action btn-stop" id="btn-stop" style="display:none;">STOP System</button>
+      <button class="btn-action btn-reset" id="btn-reset">Reset Account ($10)</button>
+
+      <div class="metrics-grid">
+        <div class="metric-item">
+          <div class="metric-label">Balance</div>
+          <div class="metric-value" id="m-balance">$10.00</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">Daily PnL</div>
+          <div class="metric-value" id="m-daily-pnl">$0.00</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">Win Rate</div>
+          <div class="metric-value" id="m-winrate">0%</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">Trades Today</div>
+          <div class="metric-value" id="m-trades-today">0/8</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">Max Drawdown</div>
+          <div class="metric-value" id="m-drawdown">0%</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">Consec. Losses</div>
+          <div class="metric-value" id="m-consec-loss">0</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">Total Trades</div>
+          <div class="metric-value" id="m-total-trades">0</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">Total PnL</div>
+          <div class="metric-value" id="m-total-pnl">$0.00</div>
+        </div>
+      </div>
+
+      <div class="phase-bar">
+        <div class="phase-title">Compound Progress</div>
+        <div class="phase-progress"><div class="phase-fill" id="phase-fill" style="width:0%;"></div></div>
+        <div class="phase-text" id="phase-text">Phase 1: $10 → $15</div>
+      </div>
+
+      <div style="background:#0f1629;border:1px solid #334155;border-radius:8px;padding:10px;margin-top:8px;">
+        <div style="font-size:10px;color:#64748b;font-weight:600;margin-bottom:6px;">Risk Rules</div>
+        <div style="font-size:10px;color:#94a3b8;line-height:1.5;">
+          • Max risk/trade: 10% ($1 on $10)<br>
+          • Max daily trades: 8<br>
+          • Pause after 3 consecutive losses<br>
+          • Stop at -30% daily loss<br>
+          • Trade only during peak sessions<br>
+          • Target: +$5/day minimum
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EQUITY CHART -->
+  <div style="margin-top:12px;border:1px solid #334155;border-radius:12px;overflow:hidden;">
+    <div onclick="toggleCollapse(this.nextElementSibling, this.querySelector('.eq-arrow'))" style="padding:10px 14px;background:#1e293b;cursor:pointer;font-size:12px;font-weight:600;display:flex;justify-content:space-between;align-items:center;user-select:none;">
+      <span>Equity Curve</span>
+      <span class="eq-arrow" style="transition:transform 0.2s;">▶</span>
+    </div>
+    <div id="equity-chart-wrap" style="height:0;overflow:hidden;transition:height 0.25s ease;background:#0f1629;">
+      <canvas id="equity-canvas" style="width:100%;height:200px;"></canvas>
+    </div>
+  </div>
+
+  <!-- LOGS -->
+  <div class="logs-panel">
+    <div class="logs-header" onclick="toggleCollapse(document.getElementById('logs-body'), this.querySelector('.logs-arrow'))">
+      <span>Engine Logs <span class="logs-arrow" style="font-size:10px;">▶</span></span>
+      <button class="logs-clear" id="logs-clear" onclick="event.stopPropagation();">Clear</button>
+    </div>
+    <div id="logs-body"></div>
+  </div>
+</div>
+
+<script>
+const API = window.location.origin;
+let state = null;
+
+function showToast(msg, type = 'info') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = `toast ${type} show`;
+  setTimeout(() => t.classList.remove('show'), 4000);
+}
+
+async function apiPost(path, data) {
+  const r = await fetch(API + path, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data||{}) });
+  return r.json();
+}
+async function apiGet(path) { const r = await fetch(API + path); return r.json(); }
+
+function toggleCollapse(el, arrow) {
+  if (!el._open) {
+    el.style.height = el.scrollHeight + 'px';
+    if (arrow) arrow.style.transform = 'rotate(90deg)';
+    el._open = true;
+    if (el.id === 'equity-chart-wrap') setTimeout(drawEquityChart, 300);
+  } else {
+    el.style.height = '0px';
+    if (arrow) arrow.style.transform = '';
+    el._open = false;
+  }
+}
+
+function connectSSE() {
+  const evtSource = new EventSource(API + '/api/bot/stream');
+  evtSource.addEventListener('status', (event) => {
+    try { updateUI(JSON.parse(event.data)); } catch(e) {}
+  });
+  evtSource.onerror = () => { evtSource.close(); setTimeout(connectSSE, 3000); };
+}
+
+function updateUI(data) {
+  state = data;
+  const isOn = data.state === 'Encendido';
+
+  document.getElementById('btn-start').style.display = isOn ? 'none' : 'block';
+  document.getElementById('btn-stop').style.display = isOn ? 'block' : 'none';
+
+  // Metrics
+  document.getElementById('m-balance').textContent = `$${(data.capital_available||0).toFixed(2)}`;
+  document.getElementById('m-daily-pnl').textContent = `${(data.daily_pnl||0) >= 0 ? '+' : ''}$${Math.abs(data.daily_pnl||0).toFixed(2)}`;
+  document.getElementById('m-daily-pnl').className = `metric-value ${(data.daily_pnl||0) >= 0 ? 'positive' : 'negative'}`;
+  document.getElementById('m-winrate').textContent = `${data.win_rate||0}%`;
+  document.getElementById('m-winrate').className = `metric-value ${(data.win_rate||0) >= 54 ? 'positive' : 'negative'}`;
+  document.getElementById('m-trades-today').textContent = `${data.daily_trades||0}/8`;
+  document.getElementById('m-drawdown').textContent = `${(data.max_drawdown||0).toFixed(1)}%`;
+  document.getElementById('m-consec-loss').textContent = data.consecutive_losses||0;
+  document.getElementById('m-consec-loss').className = `metric-value ${(data.consecutive_losses||0) >= 3 ? 'negative' : 'positive'}`;
+  document.getElementById('m-total-trades').textContent = data.total_trades||0;
+  document.getElementById('m-total-pnl').textContent = `${(data.total_pnl||0) >= 0 ? '+' : ''}$${(data.total_pnl||0).toFixed(2)}`;
+  document.getElementById('m-total-pnl').className = `metric-value ${(data.total_pnl||0) >= 0 ? 'positive' : 'negative'}`;
+
+  // Session
+  document.getElementById('session-info').textContent = `Session: ${data.current_session || '--'}`;
+
+  // Phase
+  const phases = {1:'$15', 2:'$25', 3:'$50', 4:'$100'};
+  const phase = data.compounding_phase || 1;
+  const phaseTargets = {1:15, 2:25, 3:50, 4:100};
+  const target = phaseTargets[phase] || 15;
+  const eq = data.total_equity || 10;
+  const phaseProgress = Math.min(100, ((eq - 10) / (target - 10)) * 100);
+  document.getElementById('phase-fill').style.width = `${Math.max(0, phaseProgress)}%`;
+  document.getElementById('phase-text').textContent = `Phase ${phase}: $${eq.toFixed(2)} → ${phases[phase]||'$100'}`;
+
+  // Last signal banner
+  if (data.last_signal) {
+    const sb = document.getElementById('signal-banner');
+    const sig = data.last_signal;
+    const age = Math.round((Date.now()/1000 - sig.time));
+    if (age < 300) {
+      sb.style.display = 'block';
+      document.getElementById('sb-direction').textContent = sig.direction;
+      document.getElementById('sb-direction').style.color = sig.direction === 'CALL' ? '#10b981' : '#ef4444';
+      document.getElementById('sb-pair').textContent = sig.symbol;
+      document.getElementById('sb-meta').textContent = `Score: ${sig.score}/100 | ${sig.strategy} | ${sig.expiry}min | ${age}s ago`;
+    }
+  }
+
+  // Signal list (active positions)
+  const sigList = document.getElementById('signals-list');
+  const positions = data.open_positions || [];
+  if (positions.length === 0) {
+    sigList.innerHTML = '<div style="text-align:center;color:#64748b;padding:15px;font-size:11px;">No active positions</div>';
+  } else {
+    sigList.innerHTML = positions.map(p => {
+      const dir = p.side === 'BUY' ? 'CALL' : 'PUT';
+      const dirClass = p.side === 'BUY' ? 'signal-call' : 'signal-put';
+      const scoreClass = p.confidence >= 70 ? 'high' : p.confidence >= 55 ? 'mid' : 'low';
+      const timeLeft = Math.max(0, Math.round((p.opened_at + p.expiry_minutes*60 - Date.now()/1000)));
+      return `<div class="signal-card active">
+        <div class="signal-header">
+          <span class="signal-pair">${p.symbol}</span>
+          <span class="signal-direction ${dirClass}">${dir}</span>
+        </div>
+        <div class="signal-details">
+          <div>Score: <span class="signal-score ${scoreClass}">${p.confidence}</span></div>
+          <div>Strategy: <span>${p.strategy}</span></div>
+          <div>Entry: <span>${p.entry_price.toFixed(5)}</span></div>
+          <div>Expiry: <span>${p.expiry_minutes}min</span></div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // Strategy list
+  const stratList = document.getElementById('strategy-list');
+  const strategies = [...(data.strategies || [])].sort((a, b) => b.pnl - a.pnl);
+  if (strategies.length) {
+    stratList.innerHTML = strategies.map(s => {
+      const pnlClass = s.pnl >= 0 ? 'strat-pnl-pos' : 'strat-pnl-neg';
+      const wr = s.trades > 0 ? (s.wins/s.trades*100).toFixed(0) : '--';
+      return `<div class="strat-card" style="opacity:${s.last_signal === 'ACTIVE' ? 1 : 0.5}">
+        <div><div class="strat-name">${s.name}</div><div style="font-size:9px;color:#64748b;">${s.trades} trades</div></div>
+        <div class="strat-stats">
+          <div class="strat-stat"><div class="strat-stat-label">WR</div><div class="strat-stat-value">${wr}%</div></div>
+          <div class="strat-stat"><div class="strat-stat-label">PnL</div><div class="strat-stat-value ${pnlClass}">${s.pnl >= 0 ? '+' : ''}$${s.pnl.toFixed(2)}</div></div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // Trades table
+  const tbody = document.getElementById('trades-body');
+  const trades = (data.trades || []).slice().reverse().slice(0, 30);
+  if (trades.length) {
+    tbody.innerHTML = trades.map(t => {
+      const ts = t.time ? new Date(t.time * 1000).toLocaleTimeString() : '--';
+      const dir = t.side === 'BUY' ? 'CALL' : 'PUT';
+      const resultColor = t.result === 'WIN' ? '#10b981' : t.result === 'LOSS' ? '#ef4444' : '#94a3b8';
+      return `<tr>
+        <td style="color:#64748b;">${ts}</td>
+        <td style="font-weight:600;">${t.symbol}</td>
+        <td style="color:${t.side === 'BUY' ? '#10b981' : '#ef4444'};font-weight:700;">${dir}</td>
+        <td>${t.strategy}</td>
+        <td>${t.confidence||'--'}</td>
+        <td style="font-weight:700;color:${(t.pnl||0) >= 0 ? '#10b981' : '#ef4444'};">${(t.pnl||0) >= 0 ? '+' : ''}$${(t.pnl||0).toFixed(2)}</td>
+        <td style="color:${resultColor};font-weight:700;">${t.result||'--'}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  // Chart
+  drawChart();
+
+  const eqWrap = document.getElementById('equity-chart-wrap');
+  if (eqWrap._open) drawEquityChart();
+}
+
+// ─── CHART ─────────────────────────────────────────────────────
+let chartKlines = [];
+let chartPair = 'EURUSD';
+let chartTimeframe = '5m';
+
+async function fetchChartKlines(pair, limit = 200) {
+  chartPair = pair;
+  try {
+    const res = await fetch(API + `/api/market/klines/${pair}?limit=${limit}&interval=${chartTimeframe}`);
+    const data = await res.json();
+    chartKlines = data.klines || [];
+    return chartKlines;
+  } catch(e) { return []; }
+}
+
+function drawChart() {
+  const canvas = document.getElementById('trading-chart');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width; canvas.height = rect.height;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0f1629'; ctx.fillRect(0, 0, W, H);
+
+  if (!chartKlines || chartKlines.length < 2) {
+    ctx.fillStyle = '#64748b'; ctx.font = '14px Inter,sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('Loading chart...', W/2, H/2);
+    return;
+  }
+
+  const pad = { top: 20, right: 70, bottom: 30, left: 10 };
+  const cw = W - pad.left - pad.right;
+  const ch = H - pad.top - pad.bottom;
+  const visibleCount = Math.min(chartKlines.length, Math.floor(cw / 8));
+  const klines = chartKlines.slice(-visibleCount);
+
+  let minP = Infinity, maxP = -Infinity;
+  for (const k of klines) {
+    if (k.low < minP) minP = k.low;
+    if (k.high > maxP) maxP = k.high;
+  }
+  const range = maxP - minP || 1;
+  minP -= range * 0.05; maxP += range * 0.05;
+  const pRange = maxP - minP;
+  const barW = cw / visibleCount;
+  const bodyW = Math.max(1, barW * 0.6);
+  const priceToY = (p) => pad.top + ch - ((p - minP) / pRange) * ch;
+
+  ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 6; i++) {
+    const y = pad.top + (ch / 6) * i;
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
+    const val = maxP - (pRange / 6) * i;
+    ctx.fillStyle = '#64748b'; ctx.font = '10px Space Mono,monospace'; ctx.textAlign = 'left';
+    ctx.fillText(val.toFixed(5), W - pad.right + 4, y + 3);
+  }
+
+  for (let i = 0; i < klines.length; i++) {
+    const k = klines[i];
+    const x = pad.left + i * barW + barW / 2;
+    const isBull = k.close >= k.open;
+    const color = isBull ? '#10b981' : '#ef4444';
+    ctx.strokeStyle = color; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, priceToY(k.high)); ctx.lineTo(x, priceToY(k.low)); ctx.stroke();
+    const bodyTop = priceToY(Math.max(k.open, k.close));
+    const bodyBot = priceToY(Math.min(k.open, k.close));
+    const bodyH = Math.max(1, bodyBot - bodyTop);
+    ctx.fillStyle = color; ctx.fillRect(x - bodyW / 2, bodyTop, bodyW, bodyH);
+  }
+
+  if (klines.length > 0) {
+    const lastPrice = klines[klines.length - 1].close;
+    const y = priceToY(lastPrice);
+    ctx.strokeStyle = '#3b82f6'; ctx.lineWidth = 1; ctx.setLineDash([2, 2]);
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#3b82f6'; ctx.font = 'bold 11px Space Mono,monospace'; ctx.textAlign = 'left';
+    ctx.fillText(lastPrice.toFixed(5), W - pad.right + 4, y + 4);
+  }
+}
+
+// ─── EQUITY CHART ─────────────────────────────────────────────
+function drawEquityChart() {
+  const canvas = document.getElementById('equity-canvas');
+  const wrap = document.getElementById('equity-chart-wrap');
+  if (!canvas || !wrap) return;
+  const rect = wrap.getBoundingClientRect();
+  canvas.width = rect.width || 600; canvas.height = 200;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const eq = (state && state.equity_history) || [10];
+  if (eq.length < 2) {
+    ctx.fillStyle = '#64748b'; ctx.font = '12px Inter,sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('Not enough data...', W/2, H/2); return;
+  }
+
+  const min = Math.min(...eq); const max = Math.max(...eq);
+  const range = max - min || 1; const pad = 30;
+  const chartW = W - pad * 2; const chartH = H - pad * 2;
+
+  ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad + (chartH / 4) * i;
+    ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(W - pad, y); ctx.stroke();
+  }
+
+  ctx.beginPath();
+  for (let i = 0; i < eq.length; i++) {
+    const x = pad + (i / (eq.length - 1)) * chartW;
+    const y = pad + chartH - ((eq[i] - min) / range) * chartH;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = '#3b82f6'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.lineTo(pad + chartW, pad + chartH); ctx.lineTo(pad, pad + chartH); ctx.closePath();
+  const grad = ctx.createLinearGradient(0, pad, 0, pad + chartH);
+  grad.addColorStop(0, 'rgba(59,130,246,0.3)'); grad.addColorStop(1, 'rgba(59,130,246,0.02)');
+  ctx.fillStyle = grad; ctx.fill();
+}
+
+// ─── BUTTONS ─────────────────────────────────────────────────
+document.getElementById('btn-start').addEventListener('click', async () => {
+  try { await apiPost('/api/bot/start'); showToast('Signal system started!', 'success'); }
+  catch(e) { showToast('Error: ' + e.message, 'error'); }
+});
+
+document.getElementById('btn-stop').addEventListener('click', async () => {
+  try { await apiPost('/api/bot/stop'); showToast('System stopped', 'info'); }
+  catch(e) { showToast('Error: ' + e.message, 'error'); }
+});
+
+document.getElementById('btn-reset').addEventListener('click', async () => {
+  try {
+    await apiPost('/api/bot/reset');
+    showToast('Account reset to $10', 'success');
+    const status = await apiGet('/api/bot/status');
+    updateUI(status);
+  } catch(e) { showToast('Error: ' + e.message, 'error'); }
+});
+
+// Timeframe tabs
+document.querySelectorAll('.tf-tab').forEach(t => t.addEventListener('click', async () => {
+  document.querySelectorAll('.tf-tab').forEach(x => x.classList.remove('active'));
+  t.classList.add('active');
+  chartTimeframe = t.dataset.tf || '5m';
+  await fetchChartKlines(chartPair);
+  drawChart();
+}));
+
+// ─── LOGS ─────────────────────────────────────────────────────
+let logsAutoScroll = true;
+function connectLogsSSE() {
+  const evtSource = new EventSource(API + '/api/bot/logs');
+  const body = document.getElementById('logs-body');
+  evtSource.addEventListener('log', (event) => {
+    try {
+      const entry = JSON.parse(event.data);
+      const line = document.createElement('div');
+      line.className = `log-entry log-${entry.level || 'INFO'}`;
+      line.textContent = entry.message || '';
+      body.appendChild(line);
+      if (logsAutoScroll) body.scrollTop = body.scrollHeight;
+    } catch(e) {}
+  });
+  evtSource.addEventListener('keepalive', () => {});
+  evtSource.onerror = () => { evtSource.close(); setTimeout(connectLogsSSE, 3000); };
+}
+
+document.getElementById('logs-clear').addEventListener('click', () => {
+  document.getElementById('logs-body').innerHTML = '';
+});
+
+// ─── INIT ─────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', async () => {
+  connectSSE();
+  connectLogsSSE();
+  window.addEventListener('resize', drawChart);
+  await fetchChartKlines('EURUSD');
+  drawChart();
+  setInterval(async () => { await fetchChartKlines(chartPair); drawChart(); }, 10000);
+  try { const data = await apiGet('/api/bot/status'); updateUI(data); }
+  catch(e) { showToast('Connecting to server...', 'info'); }
+});
+</script>
+</body>
+</html>
